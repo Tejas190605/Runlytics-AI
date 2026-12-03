@@ -2,6 +2,21 @@
 
 An AI-powered running intelligence platform for athlete activity ingestion, CSV import, goal tracking, and training-volume analytics (`FastAPI` + `SQLAlchemy` + `Alembic` + `Next.js`).
 
+
+## Live Demo & Screenshots
+
+- **Live Application:** [https://runlytics-ai.vercel.app](https://runlytics-ai.vercel.app)
+- **Demo Access:** Self-registration + FastAPI/Neon training analytics workspace
+
+![Runlytics AI Desktop Overview](docs/screenshots/01-overview.png)
+
+<details>
+<summary>Mobile Responsive View</summary>
+
+![Runlytics AI Mobile View](docs/screenshots/02-mobile-view.png)
+
+</details>
+
 > [!NOTE]
 > **Metrics Disclaimer:** Training-load and readiness metrics (such as weekly volume, ACWR, and TSB) are informational analytics only and are **not** medical diagnoses or guaranteed performance predictions.
 
