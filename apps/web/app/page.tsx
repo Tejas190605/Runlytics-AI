@@ -1,62 +1,65 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowUpRight, BrainCircuit, CalendarDays, HeartPulse, Sparkles } from "lucide-react";
-
-type RangeKey = "7D" | "30D" | "90D";
-
-interface SyntheticRun {
-  date: string;
-  title: string;
-  km: number;
-  minutes: number;
-  hr: number;
-}
-
-const SYNTHETIC_RUNS: SyntheticRun[] = [
-  { date: "Nov 27", title: "Aerobic Base", km: 7.4, minutes: 41, hr: 142 },
-  { date: "Nov 28", title: "Recovery Jog", km: 4.2, minutes: 26, hr: 131 },
-  { date: "Nov 29", title: "Threshold Intervals", km: 10.6, minutes: 51, hr: 164 },
-  { date: "Nov 30", title: "Steady State", km: 6.5, minutes: 36, hr: 146 },
-  { date: "Dec 01", title: "Mobility + Shakeout", km: 4.0, minutes: 24, hr: 129 },
-  { date: "Dec 02", title: "Weekend Long Run", km: 14.2, minutes: 78, hr: 151 },
-  { date: "Dec 03", title: "Progressive Tempo", km: 8.8, minutes: 44, hr: 158 },
-];
-
-const RANGE_STATS: Record<
+import { useMemo, useState } from "react";
+import { Activity, ArrowUpRight, BrainCircuit, CalendarDays, GitCompare, HeartPulse, Search, Sparkles } from "lucide-react";
+import {
+  ATHLETE_PROFILES,
+  computeTrainingMetrics,
+  formatPace,
+  generateSyntheticActivities,
   RangeKey,
-  { readiness: number; acuteLoad: number; acwr: string; tsb: string; bars: number[]; note: string }
-> = {
-  "7D": {
-    readiness: 84,
-    acuteLoad: 448,
-    acwr: "1.08",
-    tsb: "+4.2",
-    bars: [52, 30, 75, 46, 28, 96, 62],
-    note: "55.7 km across 7 synthetic sessions",
-  },
-  "30D": {
-    readiness: 81,
-    acuteLoad: 432,
-    acwr: "1.12",
-    tsb: "+1.8",
-    bars: [60, 68, 74, 82, 79, 88, 92],
-    note: "218.4 km rolling 4-week build",
-  },
-  "90D": {
-    readiness: 86,
-    acuteLoad: 410,
-    acwr: "0.98",
-    tsb: "+7.5",
-    bars: [44, 58, 65, 72, 80, 86, 90],
-    note: "612.0 km synthetic marathon block",
-  },
-};
+  TRAINING_SCENARIOS,
+  TrainingActivity,
+} from "../lib/training-scenarios";
 
 export default function Home() {
-  const [range, setRange] = useState<RangeKey>("7D");
-  const [selectedRun, setSelectedRun] = useState<SyntheticRun>(SYNTHETIC_RUNS[5]);
-  const stats = RANGE_STATS[range];
+  const allActivities = useMemo(() => generateSyntheticActivities(), []);
+  const [athleteId, setAthleteId] = useState<string>(ATHLETE_PROFILES[0].id);
+  const [compareAthleteId, setCompareAthleteId] = useState<string>(ATHLETE_PROFILES[1].id);
+  const [range, setRange] = useState<RangeKey>("30D");
+  const [scSearch, setScSearch] = useState<string>("");
+  const [scCategory, setScCategory] = useState<string>("All");
+  const [activeScenarioId, setActiveScenarioId] = useState<string>(TRAINING_SCENARIOS[4].id);
+
+  const athleteRuns = useMemo(
+    () => allActivities.filter((a) => a.athleteId === athleteId),
+    [allActivities, athleteId]
+  );
+  const compareRuns = useMemo(
+    () => allActivities.filter((a) => a.athleteId === compareAthleteId),
+    [allActivities, compareAthleteId]
+  );
+
+  const metrics = useMemo(() => computeTrainingMetrics(athleteRuns, range), [athleteRuns, range]);
+  const compareMetrics = useMemo(() => computeTrainingMetrics(compareRuns, range), [compareRuns, range]);
+
+  const [selectedRun, setSelectedRun] = useState<TrainingActivity>(metrics.inRange[0] || athleteRuns[0]);
+  const currentRun = metrics.inRange.find((r) => r.id === selectedRun?.id) || metrics.inRange[0] || athleteRuns[0];
+  const athlete = ATHLETE_PROFILES.find((a) => a.id === athleteId) || ATHLETE_PROFILES[0];
+  const compareAthlete = ATHLETE_PROFILES.find((a) => a.id === compareAthleteId) || ATHLETE_PROFILES[1];
+
+  const maxBar = Math.max(1, ...metrics.bars);
+
+  const filteredScenarios = useMemo(() => {
+    const q = scSearch.trim().toLowerCase();
+    return TRAINING_SCENARIOS.filter(
+      (s) =>
+        (scCategory === "All" || s.category === scCategory) &&
+        (!q || s.title.toLowerCase().includes(q) || s.description.toLowerCase().includes(q) || s.category.toLowerCase().includes(q))
+    );
+  }, [scCategory, scSearch]);
+
+  const activeScenario = TRAINING_SCENARIOS.find((s) => s.id === activeScenarioId) || TRAINING_SCENARIOS[0];
+
+  const handleLoadScenario = (id: string) => {
+    setActiveScenarioId(id);
+    const sc = TRAINING_SCENARIOS.find((s) => s.id === id);
+    if (!sc) return;
+    setAthleteId(sc.athleteId);
+    setRange(sc.recommendedRange);
+    const matching = allActivities.find((a) => a.athleteId === sc.athleteId && a.scenarioId === sc.id);
+    if (matching) setSelectedRun(matching);
+  };
 
   return (
     <main className="shell">
@@ -65,19 +68,36 @@ export default function Home() {
           RUNLYTICS<span>AI</span>
         </a>
         <div className="nav-links">
-          <a href="#insight">Today</a>
-          <a href="#training">Training</a>
-          <a href="#history">History</a>
+          <a href="#insight">Metrics</a>
+          <a href="#scenarios">25 Scenarios</a>
+          <a href="#compare">Compare</a>
+          <a href="#history">Activities</a>
         </div>
-        <span className="avatar" title="Synthetic Athlete Demo">
-          D
-        </span>
+        <select
+          aria-label="Select synthetic athlete"
+          value={athleteId}
+          onChange={(e) => setAthleteId(e.target.value)}
+          style={{
+            background: "rgba(255,255,255,0.08)",
+            color: "inherit",
+            border: "1px solid rgba(255,255,255,0.2)",
+            borderRadius: "8px",
+            padding: "0.35rem 0.6rem",
+            fontSize: "0.78rem",
+          }}
+        >
+          {ATHLETE_PROFILES.map((p) => (
+            <option key={p.id} value={p.id} style={{ color: "#111827" }}>
+              {p.name}
+            </option>
+          ))}
+        </select>
       </nav>
 
       <section id="top" className="hero">
         <div>
           <p className="eyebrow">
-            <Sparkles size={15} /> SYNTHETIC ATHLETE WORKSPACE (NO STRAVA REQUIRED)
+            <Sparkles size={15} /> SYNTHETIC ENDURANCE DATASET • {allActivities.length} ACTIVITIES • 25 SCENARIOS
           </p>
           <h1>
             Train with
@@ -85,146 +105,244 @@ export default function Home() {
             <em>clarity.</em>
           </h1>
           <p className="lede">
-            Explore rolling training volume, ACWR, TSB, and pace trends computed from synthetic endurance sessions.
+            Explore 90 days of synthetic running telemetry across 3 fictional athletes. Changing date ranges or athletes recalculates mileage, ACWR, TSB, and pace live from underlying sessions (no Strava login required).
           </p>
           <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap", alignItems: "center" }}>
-            <a href="#training" className="primary" style={{ textDecoration: "none" }}>
-              Explore training load <ArrowUpRight size={17} />
+            <a className="cta" href="#scenarios">
+              Explore 25 Training Scenarios <ArrowUpRight size={16} />
             </a>
-            {(["7D", "30D", "90D"] as RangeKey[]).map((r) => (
+            {(["7D", "30D", "90D"] as RangeKey[]).map((key) => (
               <button
-                key={r}
+                key={key}
                 type="button"
-                onClick={() => setRange(r)}
+                onClick={() => setRange(key)}
+                className="cta"
                 style={{
-                  padding: "0.55rem 0.9rem",
-                  borderRadius: "999px",
-                  border: "1px solid rgba(255,255,255,0.16)",
-                  background: range === r ? "#34d399" : "rgba(255,255,255,0.04)",
-                  color: range === r ? "#062116" : "#d1fae5",
-                  fontWeight: 700,
-                  fontSize: "0.8rem",
-                  cursor: "pointer",
+                  background: range === key ? "#10b981" : "transparent",
+                  color: range === key ? "#052e16" : "inherit",
+                  border: "1px solid rgba(255,255,255,0.25)",
                 }}
               >
-                {r}
+                {key}
               </button>
             ))}
           </div>
-        </div>
-        <div className="orb" aria-hidden="true">
-          <div className="orbit one" />
-          <div className="orbit two" />
-          <div className="pulse">
-            <HeartPulse size={29} />
-          </div>
-        </div>
-      </section>
-
-      <section className="metrics" aria-label="Calculated training metrics">
-        <article className="metric">
-          <p>Training readiness ({range})</p>
-          <strong>{stats.readiness}</strong>
-          <span className="mint">{stats.note}</span>
-        </article>
-        <article className="metric">
-          <p>Acute load / ACWR</p>
-          <strong>
-            {stats.acuteLoad} · {stats.acwr}
-          </strong>
-          <span className="blue">Optimal zone (0.8–1.3)</span>
-        </article>
-        <article className="metric">
-          <p>Training Stress Balance (TSB)</p>
-          <strong>{stats.tsb}</strong>
-          <span className="lilac">Non-medical load estimate</span>
-        </article>
-      </section>
-
-      <section id="insight" className="grid">
-        <article className="coach">
-          <div className="card-title">
-            <span className="icon">
-              <BrainCircuit size={19} />
-            </span>
-            <div>
-              <p>SELECTED ACTIVITY DETAIL</p>
-              <h2>{selectedRun.title}</h2>
-            </div>
-          </div>
-          <p className="coach-copy">
-            {selectedRun.date} · {selectedRun.km} km in {selectedRun.minutes} min (avg pace{" "}
-            {(selectedRun.minutes / selectedRun.km).toFixed(2)} min/km, avg HR {selectedRun.hr} bpm).
+          <p style={{ fontSize: "0.75rem", opacity: 0.72, marginTop: "0.75rem" }}>
+            Active Athlete: <strong>{athlete.name}</strong> ({athlete.focus}) • Window: <strong>{metrics.totalKm} km</strong> across {metrics.sessions} sessions ({metrics.avgPace})
           </p>
-          <div className="recommendation">
-            <div>
-              <small>NEXT SESSION GUIDANCE</small>
-              <b>45 min easy aerobic run</b>
-              <span>ACWR {stats.acwr} indicates steady progression</span>
-            </div>
-            <ArrowUpRight size={20} />
-          </div>
-        </article>
+        </div>
 
-        <article id="training" className="training">
-          <div className="card-title">
-            <span className="icon">
-              <CalendarDays size={19} />
+        <aside className="readiness-panel" aria-label="Daily readiness summary">
+          <div className="panel-top">
+            <span className="pill">
+              <HeartPulse size={14} /> Readiness
             </span>
-            <div>
-              <p>VOLUME TREND ({range})</p>
-              <h2>Rhythm, not pressure</h2>
-            </div>
+            <span className="muted">Window: {range}</span>
           </div>
-          <div className="bars" aria-label="Training volume bars">
-            {stats.bars.map((h, i) => (
-              <i key={i} className={i === stats.bars.length - 1 ? "planned" : ""} style={{ height: `${h}%` }} />
+          <div className="score-row">
+            <span className="score">{metrics.readiness}</span>
+            <span className="score-label">
+              / 100
+              <small>Derived from ACWR &amp; TSB</small>
+            </span>
+          </div>
+          <div className="bars" aria-hidden="true">
+            {metrics.bars.map((val, i) => (
+              <span key={i} style={{ height: `${Math.max(14, Math.round((val / maxBar) * 100))}%` }} title={`${val} km`} />
             ))}
           </div>
-          <div className="days">
-            <span>1</span>
-            <span>2</span>
-            <span>3</span>
-            <span>4</span>
-            <span>5</span>
-            <span>6</span>
-            <span>7</span>
+          <div className="metrics-grid">
+            <div>
+              <span>Acute 7D Load</span>
+              <strong>{metrics.acuteLoad}</strong>
+            </div>
+            <div>
+              <span>ACWR Ratio</span>
+              <strong>{metrics.acwr}</strong>
+            </div>
+            <div>
+              <span>TSB Balance</span>
+              <strong>{metrics.tsb}</strong>
+            </div>
           </div>
+        </aside>
+      </section>
+
+      <section id="insight" className="cards">
+        <article className="card">
+          <BrainCircuit size={20} />
+          <h2>Calculated Period Summary</h2>
+          <p>
+            Over <strong>{range}</strong>, {athlete.name} logged <strong>{metrics.totalKm} km</strong> in {metrics.totalMin} mins (avg pace <strong>{metrics.avgPace}</strong>, avg HR <strong>{metrics.avgHr} bpm</strong>).
+          </p>
+        </article>
+        <article className="card">
+          <Activity size={20} />
+          <h2>Workload Ratio Limitation Notice</h2>
+          <p>
+            ACWR ({metrics.acwr}) and TSB ({metrics.tsb}) are calculated from synthetic distance × duration load proxies — indicative coaching metrics, not medical diagnostics.
+          </p>
+        </article>
+        <article className="card">
+          <CalendarDays size={20} />
+          <h2>Selected Activity Detail</h2>
+          {currentRun && (
+            <p>
+              <strong>{currentRun.title}</strong> ({currentRun.dateLabel}, {currentRun.surface}): {currentRun.km} km in {currentRun.minutes} min ({formatPace(currentRun.km, currentRun.minutes)}), +{currentRun.elevationM}m elev, {currentRun.hr} bpm.
+            </p>
+          )}
         </article>
       </section>
 
-      <section id="history" style={{ marginTop: "1.5rem", padding: "1.25rem", borderRadius: "1rem", border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.02)" }}>
-        <p style={{ fontSize: "0.75rem", letterSpacing: "0.08em", color: "#6ee7b7", marginBottom: "0.75rem", fontWeight: 700 }}>
-          SYNTHETIC ACTIVITY LOG (CLICK ANY RUN TO INSPECT)
-        </p>
-        <div style={{ display: "grid", gap: "0.5rem" }}>
-          {SYNTHETIC_RUNS.map((run) => (
-            <button
-              key={run.date + run.title}
-              type="button"
-              onClick={() => setSelectedRun(run)}
+      {/* 25-Scenario Explorer */}
+      <section id="scenarios" style={{ marginTop: "2rem" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1rem" }}>
+          <div>
+            <h2 style={{ fontSize: "1.25rem", fontWeight: 700 }}>Training Scenario Library ({TRAINING_SCENARIOS.length} Use Cases)</h2>
+            <p style={{ fontSize: "0.82rem", opacity: 0.78 }}>
+              Click any scenario to load its athlete profile, date range, and matching synthetic workout.
+            </p>
+          </div>
+          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
+            <div style={{ position: "relative" }}>
+              <Search size={14} style={{ position: "absolute", left: "8px", top: "9px", opacity: 0.6 }} />
+              <input
+                type="text"
+                value={scSearch}
+                onChange={(e) => setScSearch(e.target.value)}
+                placeholder="Search 25 scenarios..."
+                style={{
+                  padding: "0.4rem 0.6rem 0.4rem 1.8rem",
+                  borderRadius: "8px",
+                  border: "1px solid rgba(255,255,255,0.2)",
+                  background: "rgba(255,255,255,0.06)",
+                  color: "inherit",
+                  fontSize: "0.8rem",
+                }}
+              />
+            </div>
+            <select
+              aria-label="Filter scenario category"
+              value={scCategory}
+              onChange={(e) => setScCategory(e.target.value)}
               style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                padding: "0.65rem 0.9rem",
-                borderRadius: "0.65rem",
-                border: selectedRun.title === run.title ? "1px solid #34d399" : "1px solid rgba(255,255,255,0.08)",
-                background: selectedRun.title === run.title ? "rgba(52,211,153,0.1)" : "transparent",
-                color: "#ecfdf5",
-                cursor: "pointer",
-                textAlign: "left",
-                fontSize: "0.85rem",
+                padding: "0.4rem 0.6rem",
+                borderRadius: "8px",
+                border: "1px solid rgba(255,255,255,0.2)",
+                background: "rgba(255,255,255,0.06)",
+                color: "inherit",
+                fontSize: "0.8rem",
               }}
             >
-              <span>
-                <strong>{run.title}</strong> · {run.date}
-              </span>
-              <span style={{ fontVariantNumeric: "tabular-nums", color: "#a7f3d0" }}>
-                {run.km} km · {run.minutes} min · {run.hr} bpm
-              </span>
+              {["All", "Volume Block", "Race Prep", "Workout Type", "Progression", "Load Analytics"].map((c) => (
+                <option key={c} value={c} style={{ color: "#111827" }}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: "0.75rem" }}>
+          {filteredScenarios.map((sc) => (
+            <button
+              key={sc.id}
+              type="button"
+              onClick={() => handleLoadScenario(sc.id)}
+              style={{
+                textAlign: "left",
+                padding: "0.85rem",
+                borderRadius: "12px",
+                border: activeScenario.id === sc.id ? "1px solid #10b981" : "1px solid rgba(255,255,255,0.12)",
+                background: activeScenario.id === sc.id ? "rgba(16,185,129,0.12)" : "rgba(255,255,255,0.03)",
+                color: "inherit",
+                cursor: "pointer",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.72rem", opacity: 0.8 }}>
+                <span>{sc.id} • {sc.recommendedRange}</span>
+                <span>{sc.category}</span>
+              </div>
+              <div style={{ fontWeight: 700, fontSize: "0.88rem", marginTop: "0.25rem" }}>{sc.title}</div>
+              <div style={{ fontSize: "0.75rem", opacity: 0.78, marginTop: "0.25rem" }}>{sc.expectedSignal}</div>
             </button>
           ))}
+        </div>
+      </section>
+
+      {/* Athlete Comparison */}
+      <section id="compare" className="card" style={{ marginTop: "2rem" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "0.75rem" }}>
+          <h2 style={{ display: "flex", alignItems: "center", gap: "0.5rem", margin: 0 }}>
+            <GitCompare size={18} /> Athlete Comparison ({range} Window)
+          </h2>
+          <select
+            aria-label="Compare athlete"
+            value={compareAthleteId}
+            onChange={(e) => setCompareAthleteId(e.target.value)}
+            style={{
+              padding: "0.35rem 0.6rem",
+              borderRadius: "8px",
+              border: "1px solid rgba(255,255,255,0.2)",
+              background: "rgba(255,255,255,0.06)",
+              color: "inherit",
+              fontSize: "0.8rem",
+            }}
+          >
+            {ATHLETE_PROFILES.map((p) => (
+              <option key={p.id} value={p.id} style={{ color: "#111827" }}>
+                Compare with: {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "0.6rem", fontSize: "0.84rem" }}>
+          <div style={{ opacity: 0.65, fontWeight: 600 }}>Metric</div>
+          <div style={{ color: "#34d399", fontWeight: 700 }}>{athlete.name}</div>
+          <div style={{ color: "#38bdf8", fontWeight: 700 }}>{compareAthlete.name}</div>
+          <div>Distance ({range})</div><div>{metrics.totalKm} km</div><div>{compareMetrics.totalKm} km</div>
+          <div>Sessions</div><div>{metrics.sessions}</div><div>{compareMetrics.sessions}</div>
+          <div>Avg Pace</div><div>{metrics.avgPace}</div><div>{compareMetrics.avgPace}</div>
+          <div>ACWR / TSB</div><div>{metrics.acwr} / {metrics.tsb}</div><div>{compareMetrics.acwr} / {compareMetrics.tsb}</div>
+        </div>
+      </section>
+
+      {/* Activity Feed */}
+      <section id="history" className="card" style={{ marginTop: "1.5rem" }}>
+        <div className="panel-top" style={{ marginBottom: "0.85rem" }}>
+          <span className="pill">
+            <CalendarDays size={14} /> Synthetic Activity Log ({metrics.inRange.length} sessions in {range})
+          </span>
+          <span className="muted">Click any session to inspect telemetry</span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "0.65rem" }}>
+          {metrics.inRange.slice(0, 12).map((run) => {
+            const active = currentRun?.id === run.id;
+            return (
+              <button
+                key={run.id}
+                type="button"
+                onClick={() => setSelectedRun(run)}
+                style={{
+                  textAlign: "left",
+                  padding: "0.75rem 0.9rem",
+                  borderRadius: "10px",
+                  border: active ? "1px solid #10b981" : "1px solid rgba(148,163,184,0.22)",
+                  background: active ? "rgba(16,185,129,0.12)" : "rgba(15,23,42,0.45)",
+                  color: "inherit",
+                  cursor: "pointer",
+                }}
+              >
+                <div style={{ fontSize: "0.74rem", opacity: 0.72 }}>
+                  {run.dateLabel} • {run.surface} • {run.hr} bpm
+                </div>
+                <div style={{ fontWeight: 600, marginTop: "0.2rem" }}>{run.title}</div>
+                <div style={{ fontSize: "0.84rem", marginTop: "0.2rem" }}>
+                  {run.km} km • {run.minutes} min ({formatPace(run.km, run.minutes)})
+                </div>
+              </button>
+            );
+          })}
         </div>
       </section>
     </main>
