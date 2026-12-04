@@ -10,6 +10,8 @@ An AI-powered running intelligence platform for athlete activity ingestion, CSV 
 
 ![Runlytics AI Desktop Overview](docs/screenshots/01-overview.png)
 
+![Runlytics AI 25-Scenario Training Library](docs/screenshots/03-athlete-comparison.png)
+
 <details>
 <summary>Mobile Responsive View</summary>
 
