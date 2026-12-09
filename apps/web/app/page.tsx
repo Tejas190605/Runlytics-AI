@@ -1,506 +1,447 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import React, { useRef, useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   Activity,
-  ArrowUpRight,
+  ArrowRight,
   BarChart3,
   BrainCircuit,
-  CalendarDays,
+  FlaskConical,
+  Gauge,
   GitCompare,
-  HeartPulse,
-  Info,
-  Search,
-  Sparkles,
+  Pause,
+  Play,
+  ShieldCheck,
+  Timer,
 } from "lucide-react";
+import PublicHeader from "@/components/PublicHeader";
+import PublicFooter from "@/components/PublicFooter";
+import LandingInteractivePreview from "@/components/LandingInteractivePreview";
+import {
+  AnimatedNumber,
+  ScrollReveal,
+  TelemetryPathPulse,
+} from "@/components/motion/MotionPrimitives";
 import {
   ATHLETE_PROFILES,
-  computeTrainingMetrics,
-  formatPace,
-  generateSyntheticActivities,
-  RangeKey,
+  SYNTHETIC_ACTIVITIES,
   TRAINING_SCENARIOS,
-  TrainingActivity,
-} from "../lib/training-scenarios";
+} from "@/lib/training-scenarios";
+import { useStore } from "@/store/useStore";
 
-export default function Home() {
-  const allActivities = useMemo(() => generateSyntheticActivities(), []);
-  const [athleteId, setAthleteId] = useState<string>(ATHLETE_PROFILES[0].id);
-  const [compareAthleteId, setCompareAthleteId] = useState<string>(ATHLETE_PROFILES[1].id);
-  const [range, setRange] = useState<RangeKey>("30D");
-  const [scSearch, setScSearch] = useState<string>("");
-  const [scCategory, setScCategory] = useState<string>("All");
-  const [activeScenarioId, setActiveScenarioId] = useState<string>(TRAINING_SCENARIOS[4].id);
+const FEATURE_CARDS = [
+  {
+    title: "Readiness & Load Balance Lab",
+    desc: "Translates 7-day acute fatigue, 28-day chronic fitness, ACWR, and TSB into clear non-medical guidance.",
+    href: "/readiness",
+    icon: Gauge,
+    image: "/media/sunrise-trail.webp",
+    alt: "Trail runner moving across sunlit rocky terrain at dawn",
+  },
+  {
+    title: "12-Chart Performance Analytics",
+    desc: "Interactive Recharts mileage, cumulative distance, pace progression, HR scatter, and 90-day consistency heatmaps.",
+    href: "/analytics",
+    icon: BarChart3,
+    image: "/media/track-sprint.webp",
+    alt: "Runners sprinting on a red athletics track oval",
+  },
+  {
+    title: "25 Training Scenario Lab",
+    desc: "Inspect and apply 25 structured running microcycles from deload weeks to heat drift and rapid ramp-ups.",
+    href: "/scenarios",
+    icon: FlaskConical,
+    image: "/media/trail-ridge.webp",
+    alt: "Endurance athlete running along an elevated mountain ridge trail",
+  },
+  {
+    title: "Race Pacing & Riegel Simulator",
+    desc: "Compute Riegel race equivalents, negative/positive split strategies, and km-by-km cumulative pacing.",
+    href: "/race-lab",
+    icon: Timer,
+    image: "/media/road-endurance.webp",
+    alt: "Distance runner pacing steadily along an open countryside road",
+  },
+  {
+    title: "Distinct Athlete Comparison",
+    desc: "Overlay training volume, pace, and workload mix across distinct synthetic profiles without self-comparison bugs.",
+    href: "/compare",
+    icon: GitCompare,
+    image: "/media/stadium-runners.webp",
+    alt: "Overhead view of runners training inside a stadium",
+  },
+  {
+    title: "Deterministic & AI Insight Coach",
+    desc: "Grounded Q&A citing exact session metrics and links, backed by Gemini when authenticated or deterministic rules in demo.",
+    href: "/coach",
+    icon: BrainCircuit,
+    image: "/media/running-shoes.webp",
+    alt: "Close-up of running shoes on dark asphalt path",
+  },
+];
 
-  const athleteRuns = useMemo(
-    () => allActivities.filter((a) => a.athleteId === athleteId),
-    [allActivities, athleteId]
-  );
-  const compareRuns = useMemo(
-    () => allActivities.filter((a) => a.athleteId === compareAthleteId),
-    [allActivities, compareAthleteId]
-  );
+export default function LandingPage() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [videoPaused, setVideoPaused] = useState(false);
+  const prefersReduced = useReducedMotion();
+  const userReduced = useStore((s) => s.reducedMotion);
+  const disableVideo = prefersReduced || userReduced;
 
-  const metrics = useMemo(() => computeTrainingMetrics(athleteRuns, range), [athleteRuns, range]);
-  const compareMetrics = useMemo(() => computeTrainingMetrics(compareRuns, range), [compareRuns, range]);
-
-  const [selectedRun, setSelectedRun] = useState<TrainingActivity>(metrics.inRange[0] || athleteRuns[0]);
-  const currentRun = metrics.inRange.find((r) => r.id === selectedRun?.id) || metrics.inRange[0] || athleteRuns[0];
-  const athlete = ATHLETE_PROFILES.find((a) => a.id === athleteId) || ATHLETE_PROFILES[0];
-  const compareAthlete = ATHLETE_PROFILES.find((a) => a.id === compareAthleteId) || ATHLETE_PROFILES[1];
-
-  const maxBar = Math.max(1, ...metrics.bars);
-
-  const paceBars = useMemo(() => {
-    const recent = metrics.inRange.slice(0, 7).reverse();
-    return recent.map((r) => {
-      const paceMinPerKm = r.km > 0 ? r.minutes / r.km : 6;
-      return {
-        id: r.id,
-        label: r.dateLabel,
-        paceText: formatPace(r.km, r.minutes),
-        km: r.km,
-        hr: r.hr,
-        // Faster pace -> taller bar for clear visual trend
-        pct: Math.max(18, Math.min(100, Math.round(((7.2 - paceMinPerKm) / 3.2) * 100))),
-      };
-    });
-  }, [metrics.inRange]);
-
-  const filteredScenarios = useMemo(() => {
-    const q = scSearch.trim().toLowerCase();
-    return TRAINING_SCENARIOS.filter(
-      (s) =>
-        (scCategory === "All" || s.category === scCategory) &&
-        (!q ||
-          s.title.toLowerCase().includes(q) ||
-          s.description.toLowerCase().includes(q) ||
-          s.category.toLowerCase().includes(q))
-    );
-  }, [scCategory, scSearch]);
-
-  const activeScenario = TRAINING_SCENARIOS.find((s) => s.id === activeScenarioId) || TRAINING_SCENARIOS[0];
-
-  const handleLoadScenario = (id: string) => {
-    setActiveScenarioId(id);
-    const sc = TRAINING_SCENARIOS.find((s) => s.id === id);
-    if (!sc) return;
-    setAthleteId(sc.athleteId);
-    setRange(sc.recommendedRange);
-    const matching = allActivities.find((a) => a.athleteId === sc.athleteId && a.scenarioId === sc.id);
-    if (matching) setSelectedRun(matching);
+  const toggleVideo = () => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    if (vid.paused) {
+      vid.play().catch(() => { });
+      setVideoPaused(false);
+    } else {
+      vid.pause();
+      setVideoPaused(true);
+    }
   };
 
+  const featuredScenarios = [
+    TRAINING_SCENARIOS[1], // RL-02 Deload
+    TRAINING_SCENARIOS[5], // RL-06 Ramp-up
+    TRAINING_SCENARIOS[6], // RL-07 Taper
+    TRAINING_SCENARIOS[18], // RL-19 90-Day Pace Improvement
+  ];
+
   return (
-    <main className="shell">
-      <nav className="topbar" aria-label="Primary navigation">
-        <a className="brand" href="#top">
-          RUNLYTICS <span>AI</span>
-        </a>
-        <div className="nav-links">
-          <a href="#insight">Metrics</a>
-          <a href="#charts">Charts</a>
-          <a href="#scenarios">25 Scenarios</a>
-          <a href="#compare">Compare</a>
-          <a href="#history">Activities</a>
-        </div>
-        <div className="topbar-controls">
-          <select
-            className="athlete-select"
-            aria-label="Select synthetic athlete"
-            value={athleteId}
-            onChange={(e) => setAthleteId(e.target.value)}
-          >
-            {ATHLETE_PROFILES.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      </nav>
+    <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <PublicHeader />
 
-      <section id="top" className="hero">
-        <div className="hero-intro">
-          <div>
-            <p className="eyebrow">
-              <Sparkles size={14} /> SYNTHETIC ENDURANCE TELEMETRY • {allActivities.length} ACTIVITIES • 25 SCENARIOS
-            </p>
-            <h1>
-              Train with <em>clarity.</em>
-            </h1>
-          </div>
-          <p className="lede">
-            90-day synthetic endurance analytics across 3 fictional athletes. Switching date windows or athletes recalculates mileage, ACWR, TSB, and pace live from underlying sessions (no Strava login required).
-          </p>
-          <div className="hero-actions">
-            <a className="cta" href="#scenarios">
-              Explore 25 Training Scenarios <ArrowUpRight size={15} />
-            </a>
-            <div className="segmented-control" role="group" aria-label="Date range window">
-              {(["7D", "30D", "90D"] as RangeKey[]).map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setRange(key)}
-                  className={range === key ? "seg-btn active" : "seg-btn"}
-                  aria-pressed={range === key}
-                >
-                  {key}
-                </button>
-              ))}
-            </div>
-          </div>
-          <p className="active-meta">
-            <span>
-              Athlete: <strong>{athlete.name}</strong> ({athlete.focus})
-            </span>
-            <span>
-              Volume: <strong>{metrics.totalKm} km</strong> across <strong>{metrics.sessions}</strong> sessions ({metrics.avgPace})
-            </span>
-          </p>
-        </div>
+      <main className="flex-1">
+        {/* 1. Cinematic Full-Width Hero */}
+        <section className="relative min-h-[600px] lg:min-h-[680px] flex items-center overflow-hidden border-b border-[var(--border-subtle)] bg-[#090D14]">
+          {/* Background media: static poster fallback + muted looping video */}
+          <Image
+            src="/media/hero-poster.jpg"
+            alt="Endurance athlete running uphill on a scenic road"
+            fill
+            priority
+            sizes="100vw"
+            className="object-cover object-center opacity-70"
+          />
 
-        <aside className="readiness-panel" aria-label="Daily readiness summary">
-          <div className="panel-top">
-            <span className="pill">
-              <HeartPulse size={14} /> Readiness
-            </span>
-            <span className="muted">Window: {range}</span>
-          </div>
-          <div className="score-row">
-            <span className="score">{metrics.readiness}</span>
-            <span className="score-label">
-              / 100
-              <small>Illustrative ACWR &amp; TSB training proxy (non-medical)</small>
-            </span>
-          </div>
-          <div className="bars" aria-label="Readiness weekly mileage bars">
-            {metrics.bars.map((val, i) => (
-              <span
-                key={i}
-                style={{ height: `${Math.max(16, Math.round((val / maxBar) * 100))}%` }}
-                title={`Bucket ${i + 1}: ${val} km`}
-              />
-            ))}
-          </div>
-          <div className="metrics-grid">
-            <div className="metric-tile" title="Sum of session load proxies over the most recent 7 days">
-              <span>Acute 7D Load</span>
-              <strong>{metrics.acuteLoad}</strong>
-            </div>
-            <div className="metric-tile" title="Acute-to-Chronic Workload Ratio (7D load vs 28D average)">
-              <span>ACWR Ratio</span>
-              <strong>{metrics.acwr}</strong>
-            </div>
-            <div className="metric-tile" title="Training Stress Balance: positive indicates freshness, negative indicates fatigue">
-              <span>TSB Balance</span>
-              <strong>{metrics.tsb}</strong>
-            </div>
-          </div>
-        </aside>
-      </section>
-
-      <section id="insight" className="cards">
-        <article className="card">
-          <div className="card-head">
-            <div className="card-title-group">
-              <span className="icon-badge">
-                <BrainCircuit size={18} />
-              </span>
-              <h2>Calculated Period Summary</h2>
-            </div>
-          </div>
-          <p>
-            Over <strong>{range}</strong>, {athlete.name} logged <strong>{metrics.totalKm} km</strong> in{" "}
-            <strong>{metrics.totalMin} mins</strong> (avg pace <strong>{metrics.avgPace}</strong>, avg HR{" "}
-            <strong>{metrics.avgHr} bpm</strong>).
-          </p>
-        </article>
-
-        <article className="card">
-          <div className="card-head">
-            <div className="card-title-group">
-              <span className="icon-badge">
-                <Activity size={18} />
-              </span>
-              <h2>Workload Ratio Notice</h2>
-            </div>
-            <span
-              className="tooltip-hint"
-              title="ACWR = 7-day acute load divided by 28-day chronic baseline. TSB = Fitness (CTL) minus Fatigue (ATL)."
+          {!disableVideo && (
+            <video
+              ref={videoRef}
+              autoPlay
+              muted
+              loop
+              playsInline
+              poster="/media/hero-poster.jpg"
+              preload="metadata"
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full object-cover object-center opacity-70"
             >
-              <Info size={12} /> Formula
-            </span>
-          </div>
-          <p>
-            ACWR (<strong>{metrics.acwr}</strong>) and TSB (<strong>{metrics.tsb}</strong>) are calculated from synthetic distance × duration load proxies — illustrative coaching metrics, not medical diagnostics.
-          </p>
-        </article>
-
-        <article className="card">
-          <div className="card-head">
-            <div className="card-title-group">
-              <span className="icon-badge">
-                <CalendarDays size={18} />
-              </span>
-              <h2>Selected Activity Detail</h2>
-            </div>
-          </div>
-          {currentRun ? (
-            <p>
-              <strong>{currentRun.title}</strong> ({currentRun.dateLabel}, {currentRun.surface}):{" "}
-              <strong>{currentRun.km} km</strong> in {currentRun.minutes} min ({formatPace(currentRun.km, currentRun.minutes)}), +{currentRun.elevationM}m elev, {currentRun.hr} bpm.
-            </p>
-          ) : (
-            <p>No session selected.</p>
+              <source src="/media/hero-run.mp4" type="video/mp4" />
+            </video>
           )}
-        </article>
-      </section>
 
-      {/* Weekly Mileage & Pace Charts */}
-      <section id="charts" className="charts-grid">
-        <article className="card">
-          <div className="panel-top">
-            <span className="pill">
-              <BarChart3 size={14} /> Mileage Distribution ({range})
-            </span>
-            <span className="muted">Peak bucket: {maxBar} km</span>
-          </div>
-          <div className="chart-bars" aria-label="Mileage distribution chart">
-            {metrics.bars.map((val, idx) => (
-              <div key={idx} className="chart-col" title={`Bucket ${idx + 1}: ${val} km`}>
-                <div
-                  className="chart-bar-fill"
-                  style={{ height: `${Math.max(12, Math.round((val / maxBar) * 85))}%` }}
-                />
-                <span className="chart-col-label">{val}k</span>
-              </div>
-            ))}
-          </div>
-        </article>
+          {/* High-contrast directional scrim for effortless typography readability */}
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                "linear-gradient(105deg, rgba(9,13,20,0.92) 0%, rgba(9,13,20,0.68) 52%, rgba(9,13,20,0.40) 100%)",
+            }}
+          />
 
-        <article className="card">
-          <div className="panel-top">
-            <span className="pill">
-              <Activity size={14} /> Recent Pace &amp; Effort Trend
-            </span>
-            <span className="muted">Last {paceBars.length} sessions</span>
-          </div>
-          <div className="chart-bars" aria-label="Pace trend chart">
-            {paceBars.map((item) => (
-              <div
-                key={item.id}
-                className="chart-col"
-                title={`${item.label}: ${item.km} km @ ${item.paceText} (${item.hr} bpm)`}
+          <div className="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-end">
+              <motion.div
+                initial={{ opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                className="lg:col-span-8 space-y-6"
               >
-                <div className="chart-bar-fill sky" style={{ height: `${Math.max(15, Math.round(item.pct * 0.85))}%` }} />
-                <span className="chart-col-label">{item.label}</span>
-              </div>
-            ))}
-          </div>
-        </article>
-      </section>
-
-      {/* 25-Scenario Explorer */}
-      <section id="scenarios" className="scenarios-section">
-        <div className="section-header">
-          <div>
-            <h2>Training Scenario Library ({TRAINING_SCENARIOS.length} Use Cases)</h2>
-            <p className="section-subtitle">
-              Select any scenario to load its athlete profile, date window, and matching synthetic workout.
-            </p>
-          </div>
-          <div className="scenarios-toolbar">
-            <div className="search-wrap">
-              <Search size={14} />
-              <input
-                type="text"
-                className="search-input"
-                value={scSearch}
-                onChange={(e) => setScSearch(e.target.value)}
-                placeholder="Search 25 scenarios..."
-                aria-label="Search scenarios"
-              />
-            </div>
-            <select
-              className="filter-select"
-              aria-label="Filter scenario category"
-              value={scCategory}
-              onChange={(e) => setScCategory(e.target.value)}
-            >
-              {["All", "Volume Block", "Race Prep", "Workout Type", "Progression", "Load Analytics"].map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {filteredScenarios.length === 0 ? (
-          <div className="empty-state">No scenarios match &ldquo;{scSearch}&rdquo;. Clear the search filter to view all 25 use cases.</div>
-        ) : (
-          <div className="scenario-grid">
-            {filteredScenarios.map((sc) => (
-              <button
-                key={sc.id}
-                type="button"
-                onClick={() => handleLoadScenario(sc.id)}
-                className={activeScenario.id === sc.id ? "scenario-card active" : "scenario-card"}
-              >
-                <div className="scenario-meta">
-                  <span>
-                    {sc.id} • {sc.recommendedRange}
-                  </span>
-                  <span className="scenario-cat">{sc.category}</span>
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#131B26]/85 border border-[rgba(198,250,73,0.32)] text-[#C6FA49] font-mono text-[11px] uppercase tracking-wider">
+                  <Activity size={13} />
+                  Endurance Telemetry & Pacing Intelligence
                 </div>
-                <div className="scenario-title">{sc.title}</div>
-                <div className="scenario-signal">{sc.expectedSignal}</div>
-              </button>
-            ))}
+
+                <h1 className="font-display text-4xl sm:text-5xl lg:text-[64px] font-bold tracking-tight leading-[1.03] text-[#F4F7FA]">
+                  Every run tells a story.
+                  <br />
+                  <span className="text-[#C6FA49]">Make yours count.</span>
+                </h1>
+
+                <p className="text-base sm:text-lg text-[#CBD5E1] max-w-2xl leading-relaxed">
+                  Runlytics AI transforms training data into clearer insights, smarter workload decisions, and more confident running—open the interactive workspace immediately with zero login required.
+                </p>
+
+                <div className="flex flex-wrap items-center gap-3.5 pt-2">
+                  <Link
+                    href="/dashboard"
+                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#C6FA49] text-[#090D14] font-semibold text-sm sm:text-base hover:brightness-95 transition-all shadow-lg"
+                  >
+                    Explore Live Demo
+                    <ArrowRight size={17} />
+                  </Link>
+                  <Link
+                    href="/features"
+                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#131B26]/90 border border-white/20 text-[#F4F7FA] font-semibold text-sm sm:text-base hover:bg-[#192333] transition-colors"
+                  >
+                    Discover Runlytics
+                  </Link>
+                  {!disableVideo && (
+                    <button
+                      type="button"
+                      onClick={toggleVideo}
+                      aria-label={videoPaused ? "Play background video" : "Pause background video"}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-3.5 rounded-xl bg-[#131B26]/80 border border-white/15 text-[#CBD5E1] hover:text-white text-xs font-mono cursor-pointer"
+                    >
+                      {videoPaused ? <Play size={14} /> : <Pause size={14} />}
+                      {videoPaused ? "Play" : "Pause"}
+                    </button>
+                  )}
+                </div>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: 0.12 }}
+                className="lg:col-span-4 bg-[#101722]/90 backdrop-blur-md border border-white/15 rounded-2xl p-5 space-y-3"
+              >
+                <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  <span>Telemetry Curve</span>
+                  <span className="text-[#C6FA49]">90-Day Synthetic Suite</span>
+                </div>
+                <TelemetryPathPulse />
+                <p className="text-xs text-[#CBD5E1] leading-relaxed">
+                  Explore {SYNTHETIC_ACTIVITIES.length} synthetic runs across {ATHLETE_PROFILES.length} athlete profiles and {TRAINING_SCENARIOS.length} physiological scenarios—or connect your own CSV, GPX, or FIT logs.
+                </p>
+              </motion.div>
+            </div>
           </div>
-        )}
-      </section>
+        </section>
 
-      {/* Athlete Comparison */}
-      <section id="compare" className="card compare-section">
-        <div className="section-header">
-          <h2 style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
-            <GitCompare size={18} /> Athlete Comparison ({range} Window)
-          </h2>
-          <select
-            className="filter-select"
-            aria-label="Compare athlete"
-            value={compareAthleteId}
-            onChange={(e) => setCompareAthleteId(e.target.value)}
-          >
-            {ATHLETE_PROFILES.map((p) => (
-              <option key={p.id} value={p.id}>
-                Compare with: {p.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="compare-table-wrap">
-          <table className="compare-table">
-            <thead>
-              <tr>
-                <th>Metric</th>
-                <th className="col-primary">{athlete.name}</th>
-                <th className="col-secondary">{compareAthlete.name}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Distance ({range})</td>
-                <td>{metrics.totalKm} km</td>
-                <td>{compareMetrics.totalKm} km</td>
-              </tr>
-              <tr>
-                <td>Sessions</td>
-                <td>{metrics.sessions}</td>
-                <td>{compareMetrics.sessions}</td>
-              </tr>
-              <tr>
-                <td>Avg Pace</td>
-                <td>{metrics.avgPace}</td>
-                <td>{compareMetrics.avgPace}</td>
-              </tr>
-              <tr>
-                <td>ACWR / TSB</td>
-                <td>
-                  {metrics.acwr} / {metrics.tsb}
-                </td>
-                <td>
-                  {compareMetrics.acwr} / {compareMetrics.tsb}
-                </td>
-              </tr>
-              <tr>
-                <td>Readiness Proxy</td>
-                <td>{metrics.readiness} / 100</td>
-                <td>{compareMetrics.readiness} / 100</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+        {/* 2. Animated Dataset Metrics Strip */}
+        <section className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center md:text-left">
+              <div>
+                <div className="font-display text-3xl sm:text-4xl font-bold text-[var(--accent-lime-ink)]">
+                  <AnimatedNumber value={SYNTHETIC_ACTIVITIES.length} />
+                </div>
+                <p className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)] mt-1">
+                  Synthetic Activities (90D)
+                </p>
+              </div>
+              <div>
+                <div className="font-display text-3xl sm:text-4xl font-bold text-[var(--text-primary)]">
+                  <AnimatedNumber value={ATHLETE_PROFILES.length} />
+                </div>
+                <p className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)] mt-1">
+                  Fictional Athlete Profiles
+                </p>
+              </div>
+              <div>
+                <div className="font-display text-3xl sm:text-4xl font-bold text-[var(--accent-blue)]">
+                  <AnimatedNumber value={TRAINING_SCENARIOS.length} />
+                </div>
+                <p className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)] mt-1">
+                  Training Scenarios (RL-01–25)
+                </p>
+              </div>
+              <div>
+                <div className="font-display text-3xl sm:text-4xl font-bold text-[var(--accent-orange)]">
+                  <AnimatedNumber value={12} />
+                </div>
+                <p className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)] mt-1">
+                  Interactive Analytics Charts
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
 
-      {/* Activity Feed & Detail Inspector */}
-      <section id="history" className="card history-section">
-        <div className="panel-top" style={{ marginBottom: "14px" }}>
-          <span className="pill">
-            <CalendarDays size={14} /> Synthetic Activity Log ({metrics.inRange.length} sessions in {range})
-          </span>
-          <span className="muted">Select any session to inspect telemetry</span>
-        </div>
+        {/* 3. Live Interactive Preview */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
+          <ScrollReveal>
+            <LandingInteractivePreview />
+          </ScrollReveal>
+        </section>
 
-        <div className="history-layout">
-          <div className="activity-grid">
-            {metrics.inRange.slice(0, 12).map((run) => {
-              const active = currentRun?.id === run.id;
+        {/* 4. Visual Feature Showcase */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-10">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="space-y-2 max-w-2xl">
+              <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--accent-blue)]">
+                Dedicated Analytical Workspaces
+              </span>
+              <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight">
+                Structured around how runners actually analyze training
+              </h2>
+            </div>
+            <Link
+              href="/features"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-lime-ink)] hover:underline"
+            >
+              Explore all capabilities
+              <ArrowRight size={15} />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {FEATURE_CARDS.map((feat, idx) => {
+              const Icon = feat.icon;
               return (
-                <button
-                  key={run.id}
-                  type="button"
-                  onClick={() => setSelectedRun(run)}
-                  className={active ? "activity-card active" : "activity-card"}
-                >
-                  <div className="activity-sub">
-                    {run.dateLabel} • {run.surface} • {run.hr} bpm
-                  </div>
-                  <div className="activity-name">{run.title}</div>
-                  <div className="activity-stats">
-                    {run.km} km • {run.minutes} min ({formatPace(run.km, run.minutes)})
-                  </div>
-                </button>
+                <ScrollReveal key={feat.href} delay={idx * 0.04}>
+                  <Link
+                    href={feat.href}
+                    className="group surface-card overflow-hidden h-full flex flex-col hover:border-[var(--border-strong)] transition-colors"
+                  >
+                    <div className="relative h-44 w-full overflow-hidden bg-[var(--bg-surface)]">
+                      <Image
+                        src={feat.image}
+                        alt={feat.alt}
+                        fill
+                        sizes="(max-width: 768px) 100vw, 33vw"
+                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#090D14]/85 via-[#090D14]/25 to-transparent" />
+                      <span className="absolute bottom-3 left-4 w-9 h-9 rounded-xl bg-[#131B26]/90 border border-white/15 text-[#C6FA49] inline-flex items-center justify-center">
+                        <Icon size={18} />
+                      </span>
+                    </div>
+                    <div className="p-5 flex-1 flex flex-col justify-between gap-3">
+                      <div>
+                        <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
+                          {feat.title}
+                        </h3>
+                        <p className="text-sm text-[var(--text-secondary)] mt-1.5 leading-relaxed">
+                          {feat.desc}
+                        </p>
+                      </div>
+                      <span className="text-xs font-semibold text-[var(--accent-lime-ink)] inline-flex items-center gap-1 pt-1">
+                        Open workspace
+                        <ArrowRight size={13} className="transition-transform group-hover:translate-x-1" />
+                      </span>
+                    </div>
+                  </Link>
+                </ScrollReveal>
               );
             })}
           </div>
+        </section>
 
-          <aside className="inspector-box" aria-label="Activity detail inspector">
-            <h3>Activity Telemetry Inspector</h3>
-            {currentRun ? (
-              <>
-                <div className="inspector-kv">
-                  <span>Session</span>
-                  <strong>{currentRun.title}</strong>
+        {/* 5. Featured Training Scenarios & Race Lab Spotlight */}
+        <section className="border-y border-[var(--border-subtle)] bg-[var(--bg-surface)] py-16 sm:py-20">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div className="space-y-2 max-w-2xl">
+                <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--accent-orange)]">
+                  Scenario Laboratory
+                </span>
+                <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
+                  25 curated endurance microcycles ready to inspect
+                </h2>
+                <p className="text-sm text-[var(--text-secondary)]">
+                  Apply any scenario to switch athlete, training window, and analytical focus automatically.
+                </p>
+              </div>
+              <Link
+                href="/scenarios"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-sm font-semibold hover:border-[var(--accent-lime)] transition-colors"
+              >
+                Browse All 25 Scenarios
+                <ArrowRight size={15} />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {featuredScenarios.map((sc) => (
+                <Link
+                  key={sc.id}
+                  href={`/scenarios/${sc.id}`}
+                  className="surface-card p-5 flex flex-col justify-between gap-4 hover:border-[var(--border-strong)] transition-colors"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[11px] font-mono">
+                      <span className="text-[var(--accent-lime-ink)] font-semibold">{sc.id}</span>
+                      <span className="text-[var(--text-muted)]">{sc.recommendedRange}</span>
+                    </div>
+                    <h3 className="font-display text-base font-bold">{sc.title}</h3>
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{sc.description}</p>
+                  </div>
+                  <div className="pt-3 border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
+                    <strong className="text-[var(--text-primary)]">Signal:</strong> {sc.expectedSignal}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 6. Personal Motivation & Transparent Data Disclosure */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+            <div className="lg:col-span-7 surface-card p-6 sm:p-8 space-y-4">
+              <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--accent-lime-ink)]">
+                Why I Built Runlytics AI
+              </span>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
+                Understanding endurance training beyond raw pace and distance
+              </h2>
+              <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+                Runlytics AI was inspired by my interest in endurance running and my desire to understand training beyond basic pace and weekly distance. Raw splits rarely tell you whether fatigue is compounding faster than fitness, why a humid loop felt harder at the same pace, or how a planned deload restores freshness.
+              </p>
+              <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+                I designed and built this platform to pair transparent sports-science workload models with clean, responsive software engineering—making complex concepts like ACWR, TSB, and Riegel pacing intuitive for everyday runners.
+              </p>
+              <div className="pt-2 flex flex-wrap gap-3">
+                <Link
+                  href="/about"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-lime-ink)] hover:underline"
+                >
+                  Read Methodology & Story
+                  <ArrowRight size={14} />
+                </Link>
+                <Link
+                  href="/race-lab"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-blue)] hover:underline"
+                >
+                  Try Race Pacing Simulator
+                  <ArrowRight size={14} />
+                </Link>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 surface-card p-6 sm:p-8 flex flex-col justify-between gap-5">
+              <div className="space-y-3">
+                <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[var(--accent-blue)]">
+                  <ShieldCheck size={16} />
+                  Transparent Data Disclosure
                 </div>
-                <div className="inspector-kv">
-                  <span>Type / Surface</span>
-                  <strong>
-                    {currentRun.workoutType} • {currentRun.surface}
-                  </strong>
-                </div>
-                <div className="inspector-kv">
-                  <span>Distance &amp; Duration</span>
-                  <strong>
-                    {currentRun.km} km / {currentRun.minutes} min
-                  </strong>
-                </div>
-                <div className="inspector-kv">
-                  <span>Avg Pace</span>
-                  <strong>{formatPace(currentRun.km, currentRun.minutes)}</strong>
-                </div>
-                <div className="inspector-kv">
-                  <span>Heart Rate</span>
-                  <strong>{currentRun.hr} bpm</strong>
-                </div>
-                <div className="inspector-kv">
-                  <span>Elevation Gain</span>
-                  <strong>+{currentRun.elevationM} m</strong>
-                </div>
-                <div className="inspector-kv" style={{ borderBottom: 0 }}>
-                  <span>Scenario Tag</span>
-                  <strong>{currentRun.scenarioId}</strong>
-                </div>
-              </>
-            ) : (
-              <div className="empty-state">Select a session to view details.</div>
-            )}
-          </aside>
-        </div>
-      </section>
-    </main>
+                <h3 className="font-display text-xl font-bold">
+                  Honest synthetic telemetry & non-medical scope
+                </h3>
+                <ul className="space-y-2.5 text-sm text-[var(--text-secondary)] leading-relaxed">
+                  <li>• Public demo sessions come from a deterministic 90-day synthetic dataset across three fictional runners—not real user or Strava accounts.</li>
+                  <li>• Readiness, ACWR, and TSB are training-load proxies for educational exploration, never clinical or medical advice.</li>
+                  <li>• When connected to the FastAPI backend, authenticated users can import real GPX, FIT, or CSV files and track personal goals.</li>
+                </ul>
+              </div>
+
+              <Link
+                href="/dashboard"
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#C6FA49] text-[#090D14] font-semibold text-sm hover:brightness-95 transition-all"
+              >
+                Launch Interactive Demo
+                <ArrowRight size={16} />
+              </Link>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <PublicFooter />
+    </div>
   );
 }

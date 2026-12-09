@@ -1,5 +1,11 @@
 .env
+.env.local
+.env.*.local
 .next/
+.vercel
+.test-dist/
+playwright-report/
+test-results/
 node_modules/
 coverage/
 dist/
