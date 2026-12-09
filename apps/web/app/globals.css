@@ -1,0 +1,140 @@
+@import "tailwindcss";
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #090D14;
+  --bg-surface: #101722;
+  --bg-elevated: #131B26;
+  --bg-elevated-2: #192333;
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --border-strong: rgba(148, 163, 184, 0.28);
+  --text-primary: #F4F7FA;
+  --text-secondary: #B2C0D1;
+  --text-muted: #8496AB;
+
+  --accent-lime: #C6FA49;
+  --accent-lime-ink: #C6FA49;
+  --accent-lime-soft: rgba(198, 250, 73, 0.12);
+  --border-lime: rgba(198, 250, 73, 0.30);
+
+  --accent-orange: #FF7547;
+  --accent-orange-soft: rgba(255, 117, 71, 0.14);
+
+  --accent-blue: #59AEFF;
+  --accent-blue-soft: rgba(89, 174, 255, 0.14);
+
+  --accent-ai: #A78BFA;
+  --accent-ai-soft: rgba(167, 139, 250, 0.14);
+
+  --accent-danger: #F43F5E;
+  --accent-danger-soft: rgba(244, 63, 94, 0.14);
+
+  --accent-teal: #2DD4BF;
+  --chart-grid: rgba(148, 163, 184, 0.12);
+  --tooltip-bg: #0D1420;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-canvas: #F5F7FA;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #FFFFFF;
+  --bg-elevated-2: #EDF1F7;
+  --border-subtle: rgba(15, 23, 42, 0.10);
+  --border-strong: rgba(15, 23, 42, 0.22);
+  --text-primary: #0B121D;
+  --text-secondary: #334155;
+  --text-muted: #52637A;
+
+  --accent-lime: #5A8C00;
+  --accent-lime-ink: #3F6212;
+  --accent-lime-soft: rgba(132, 204, 22, 0.16);
+  --border-lime: rgba(101, 163, 13, 0.35);
+
+  --accent-orange: #C2410C;
+  --accent-orange-soft: rgba(234, 88, 12, 0.12);
+
+  --accent-blue: #0369A1;
+  --accent-blue-soft: rgba(2, 132, 199, 0.12);
+
+  --accent-ai: #6D28D9;
+  --accent-ai-soft: rgba(109, 40, 217, 0.10);
+
+  --accent-danger: #BE123C;
+  --accent-danger-soft: rgba(190, 18, 60, 0.10);
+
+  --accent-teal: #0F766E;
+  --chart-grid: rgba(15, 23, 42, 0.08);
+  --tooltip-bg: #FFFFFF;
+}
+
+@theme inline {
+  --color-background: var(--bg-canvas);
+  --color-foreground: var(--text-primary);
+  --font-sans: "Inter Variable", system-ui, -apple-system, sans-serif;
+  --font-display: "Space Grotesk Variable", "Inter Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Accessible focus outlines */
+:focus-visible {
+  outline: 2px solid var(--accent-lime);
+  outline-offset: 2px;
+}
+
+/* Scroll margin for any in-page anchors */
+[id] {
+  scroll-margin-top: 84px;
+}
+
+/* Surface helpers */
+.surface-card {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+}
+
+.surface-panel {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
