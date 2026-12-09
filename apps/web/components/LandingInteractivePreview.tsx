@@ -40,9 +40,9 @@ export default function LandingInteractivePreview() {
           <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--accent-lime-ink)]">
             Interactive Telemetry Preview
           </span>
-          <h3 className="font-display text-xl sm:text-2xl font-bold mt-1">
+          <h2 className="font-display text-xl sm:text-2xl font-bold mt-1">
             Switch athletes or windows — every metric recalculates live
-          </h3>
+          </h2>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">

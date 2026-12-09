@@ -4,6 +4,7 @@ An endurance analytics and running intelligence platform engineered by **Tejas S
 
 - **Live Production Application:** [https://runlytics-ai.vercel.app](https://runlytics-ai.vercel.app)
 - **Live UI/UX Case Study:** [https://runlytics-ai.vercel.app/case-study](https://runlytics-ai.vercel.app/case-study)
+- **Product Walkthrough Video (MP4):** [`docs/media/runlytics-v2-walkthrough.mp4`](docs/media/runlytics-v2-walkthrough.mp4)
 - **Hosted FastAPI Health:** [https://runlytics-api.onrender.com/api/v1/health](https://runlytics-api.onrender.com/api/v1/health)
 
 ---
@@ -89,9 +90,19 @@ python -m pytest -q
 > [!NOTE]
 > All preloaded profiles (`Aarav Mehta`, `Maya Iyer`, `Dev Kapoor`), 211 activities, and 25 scenarios are **synthetic demonstration datasets**. ACWR, TSB, CTL/ATL, readiness indicators, and Riegel race pacing projections are informational analytics approximations—**not** medical diagnoses or guaranteed race results. Recorded activities do not include point-level GPS coordinates; any route track visualizations on `/race-lab` are clearly labeled schematic pace animations.
 
+## Verified Test Results
+
+- `pnpm typecheck` (`apps/web`): 0 errors.
+- `pnpm lint` (`apps/web`): 0 errors/warnings.
+- `pnpm test:unit` (`apps/web`): 7/7 passed.
+- `pnpm test:e2e` (`apps/web`): 5/5 Playwright suites passed across 17 routes & 7 viewports (`360×800` through `1920×1080`) with zero horizontal overflow.
+- `python -m pytest -q` (`services/api`): 5/5 passed.
+- Production live regression (`tests/visual_regression.py` against `https://runlytics-ai.vercel.app`): passed across 10 routes & 7 viewports.
+
 ## Documentation
 
 - [UI/UX Case Study (`docs/UX_CASE_STUDY.md`)](docs/UX_CASE_STUDY.md)
+- [Product Walkthrough Video (`docs/media/runlytics-v2-walkthrough.mp4`)](docs/media/runlytics-v2-walkthrough.mp4)
 - [Design System (`docs/DESIGN_SYSTEM.md`)](docs/DESIGN_SYSTEM.md)
 - [Asset & Media Credits (`docs/ASSET_CREDITS.md`)](docs/ASSET_CREDITS.md)
 - [Deployment Guide (`docs/deployment.md`)](docs/deployment.md)
