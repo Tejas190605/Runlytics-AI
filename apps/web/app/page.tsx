@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   Activity,
@@ -19,7 +20,19 @@ import {
 } from "lucide-react";
 import PublicHeader from "@/components/PublicHeader";
 import PublicFooter from "@/components/PublicFooter";
-import LandingInteractivePreview from "@/components/LandingInteractivePreview";
+
+const LandingInteractivePreview = dynamic(
+  () => import("@/components/LandingInteractivePreview"),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        aria-label="Loading interactive telemetry preview"
+        className="min-h-[440px] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] animate-pulse"
+      />
+    ),
+  }
+);
 import {
   AnimatedNumber,
   ScrollReveal,
@@ -86,19 +99,26 @@ const FEATURE_CARDS = [
 export default function LandingPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [videoPaused, setVideoPaused] = useState(false);
+  const [mountVideo, setMountVideo] = useState(false);
   const prefersReduced = useReducedMotion();
   const userReduced = useStore((s) => s.reducedMotion);
   const disableVideo = prefersReduced || userReduced;
 
+  useEffect(() => {
+    if (disableVideo) return;
+    const timer = window.setTimeout(() => setMountVideo(true), 1200);
+    return () => window.clearTimeout(timer);
+  }, [disableVideo]);
+
   const toggleVideo = () => {
+    const nextPaused = !videoPaused;
+    setVideoPaused(nextPaused);
     const vid = videoRef.current;
     if (!vid) return;
-    if (vid.paused) {
-      vid.play().catch(() => { });
-      setVideoPaused(false);
-    } else {
+    if (nextPaused) {
       vid.pause();
-      setVideoPaused(true);
+    } else {
+      vid.play().catch(() => { });
     }
   };
 
@@ -126,7 +146,7 @@ export default function LandingPage() {
             className="object-cover object-center opacity-70"
           />
 
-          {!disableVideo && (
+          {!disableVideo && mountVideo && !videoPaused && (
             <video
               ref={videoRef}
               autoPlay
@@ -134,7 +154,7 @@ export default function LandingPage() {
               loop
               playsInline
               poster="/media/hero-poster.jpg"
-              preload="metadata"
+              preload="none"
               aria-hidden="true"
               className="absolute inset-0 w-full h-full object-cover object-center opacity-70"
             >
@@ -154,7 +174,7 @@ export default function LandingPage() {
           <div className="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-end">
               <motion.div
-                initial={{ opacity: 0, y: 18 }}
+                initial={false}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
                 className="lg:col-span-8 space-y-6"
@@ -203,7 +223,7 @@ export default function LandingPage() {
               </motion.div>
 
               <motion.div
-                initial={{ opacity: 0, y: 18 }}
+                initial={false}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, delay: 0.12 }}
                 className="lg:col-span-4 bg-[#101722]/90 backdrop-blur-md border border-white/15 rounded-2xl p-5 space-y-3"

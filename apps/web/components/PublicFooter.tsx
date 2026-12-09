@@ -21,9 +21,9 @@ export default function PublicFooter() {
           </div>
 
           <div className="space-y-2.5">
-            <h4 className="text-xs font-mono font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            <h2 className="text-xs font-mono font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               Platform
-            </h4>
+            </h2>
             <ul className="space-y-2 text-sm text-[var(--text-secondary)]">
               <li>
                 <Link href="/dashboard" className="hover:text-[var(--text-primary)] transition-colors">
@@ -54,9 +54,9 @@ export default function PublicFooter() {
           </div>
 
           <div className="space-y-2.5">
-            <h4 className="text-xs font-mono font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            <h2 className="text-xs font-mono font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               Documentation & Code
-            </h4>
+            </h2>
             <ul className="space-y-2 text-sm text-[var(--text-secondary)]">
               <li>
                 <Link href="/features" className="hover:text-[var(--text-primary)] transition-colors">
