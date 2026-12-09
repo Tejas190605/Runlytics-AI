@@ -88,7 +88,7 @@ python -m pytest -q
 ## Data Methodology & Limitations
 
 > [!NOTE]
-> All preloaded profiles (`Aarav Mehta`, `Maya Iyer`, `Dev Kapoor`), 211 activities, and 25 scenarios are **synthetic demonstration datasets**. ACWR, TSB, CTL/ATL, readiness indicators, and Riegel race pacing projections are informational analytics approximations—**not** medical diagnoses or guaranteed race results. Recorded activities do not include point-level GPS coordinates; any route track visualizations on `/race-lab` are clearly labeled schematic pace animations.
+> All preloaded profiles (`Aarav Deshmukh`, `Maya Iyer`, `Dev Kapoor`), 211 activities, and 25 scenarios are **synthetic demonstration datasets**. ACWR, TSB, CTL/ATL, readiness indicators, and Riegel race pacing projections are informational analytics approximations—**not** medical diagnoses or guaranteed race results. Recorded activities do not include point-level GPS coordinates; any route track visualizations on `/race-lab` are clearly labeled schematic pace animations.
 
 ## Verified Test Results
 
